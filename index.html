@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CWY Dance - 課堂與學生管理</title>
+    <style>
+        :root {
+            --primary: #d87a80; /* 柔和優雅的豆沙粉 */
+            --primary-dark: #b85d63;
+            --bg: #f9f6f6;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --text-light: #777777;
+            --border: #e6dfdf;
+            --success: #4caf50;
+            --warning: #ff9800;
+            --danger: #f44336;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding-bottom: 80px;
+        }
+
+        /* 頂部標題欄 */
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        /* 頁面切換 */
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* 卡片樣式 */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+            border: 1px solid var(--border);
+        }
+
+        /* 月曆控制 */
+        .cal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .cal-header h2 {
+            font-size: 1.2rem;
+            color: var(--primary-dark);
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .btn:active { opacity: 0.8; }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+        }
+        .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+        .btn-danger { background: var(--danger); }
+        .btn-success { background: var(--success); }
+        .btn-secondary { background: #607d8b; }
+
+        /* 月曆網格 */
+        .weekdays,
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 4px;
+            width: 100%;
+        }
+
+        .cal-day {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            aspect-ratio: 1 / 1.05;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+            padding: 4px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.2s;
+        }
+        .cal-day:hover { background: #fdf2f2; }
+        .cal-day.other-month { opacity: 0.35; }
+        .cal-day.today { border: 2px solid var(--primary); background: #fff8f8; }
+        .cal-day.selected { box-shadow: inset 0 0 0 2px var(--primary-dark); background: #fdf2f2; }
+        .event-tag { max-width: 100%; }
+        @media (max-width: 480px) {
+            .container { padding: 10px; }
+            .card { padding: 12px; }
+            .calendar-grid, .weekdays { gap: 3px; }
+            .cal-day { padding: 3px; border-radius: 6px; aspect-ratio: 1 / 1.25; }
+            .day-num { font-size: 0.78rem; margin-bottom: 2px; }
+            .event-tag { font-size: 0.62rem; padding: 1px 3px; }
+        }
+        .day-num {
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .event-tag {
+            font-size: 0.7rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: white;
+        }
+        .tag-booked { background: var(--success); }
+        .tag-unbooked { background: var(--danger); }
+        .tag-personal { background: #78909c; }
+
+        /* 表單樣式 */
+        .form-group { margin-bottom: 12px; }
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #555;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+        }
+        .form-control:focus { border-color: var(--primary); }
+
+        .row {
+            display: flex;
+            gap: 10px;
+        }
+        .row > * { flex: 1; min-width: 0; }
+        input[type="date"].form-control {
+            min-width: 0;
+            max-width: 100%;
+            display: block;
+        }
+
+        .backup-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        /* 場地資訊特別組件 */
+        .venue-widget {
+            background: #fdf6f6;
+            border: 1px dashed var(--primary);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 10px;
+            margin-bottom: 12px;
+        }
+        .venue-widget h4 {
+            font-size: 0.9rem;
+            color: var(--primary-dark);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* 列表項目 */
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .list-item:last-child { border-bottom: none; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: white;
+        }
+        .bg-success { background: var(--success); }
+        .bg-danger { background: var(--danger); }
+        .bg-warning { background: var(--warning); }
+        .bg-primary { background: var(--primary); }
+
+        /* 彈出視窗 Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #888;
+        }
+
+        /* 底部導航欄 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0; left: 0; width: 100%;
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            border-top: 1px solid var(--border);
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+            z-index: 100;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 0.75rem;
+            color: var(--text-light);
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+        .nav-item.active {
+            color: var(--primary-dark);
+            font-weight: bold;
+        }
+        .nav-icon { font-size: 1.3rem; margin-bottom: 2px; }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>CWY Dance</h1>
+    <button class="btn btn-sm" style="background: white; color: var(--primary-dark);" onclick="openEventModal()">+ 新增行程/課堂</button>
+</header>
+
+<div class="container">
+    <!-- 視圖 1：主畫面月曆 -->
+    <div id="view-calendar" class="view active">
+        <div class="card">
+            <div class="cal-header">
+                <button class="btn btn-outline btn-sm" onclick="changeMonth(-1)">◀ 上月</button>
+                <h2 id="currentMonthYear">2026年 12月</h2>
+                <button class="btn btn-outline btn-sm" onclick="changeMonth(1)">下月 ▶</button>
+            </div>
+            <div class="weekdays">
+                <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+            </div>
+            <div id="calendarGrid" class="calendar-grid"></div>
+            <div style="margin-top: 12px; font-size: 0.75rem; color: #666; display: flex; gap: 12px; flex-wrap: wrap;">
+                <span>🟢 已訂場課堂</span>
+                <span>🔴 未訂場課堂</span>
+                <span>⚪ 私人行程</span>
+            </div>
+        </div>
+
+        <!-- 當日詳細行程預覽 -->
+        <div class="card">
+            <h3 style="font-size: 1rem; margin-bottom: 10px; color: var(--primary-dark);" id="selectedDateTitle">點選日期查看詳情</h3>
+            <div id="dayEventsList"></div>
+        </div>
+    </div>
+
+    <!-- 視圖 2：學生與套票管理 -->
+    <div id="view-students" class="view">
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="font-size: 1.1rem; color: var(--primary-dark);">學生與套票名單</h2>
+                <button class="btn btn-sm" onclick="openStudentModal()">+ 新增學生/套票</button>
+            </div>
+            <div id="studentsList"></div>
+        </div>
+    </div>
+
+    <!-- 視圖 3：收支總覽與備份 -->
+    <div id="view-finance" class="view">
+        <div class="card">
+            <h2 style="font-size: 1.1rem; color: var(--primary-dark); margin-bottom: 12px;">財務總覽</h2>
+            <div class="row" style="text-align: center;">
+                <div style="background: #f1f8e9; padding: 12px; border-radius: 8px;">
+                    <div style="font-size: 0.8rem; color: #558b2f;">已收學費</div>
+                    <div style="font-size: 1.3rem; font-weight: bold; color: #33691e;" id="totalIncome">$0</div>
+                </div>
+                <div style="background: #ffebee; padding: 12px; border-radius: 8px;">
+                    <div style="font-size: 0.8rem; color: #c62828;">場地支出</div>
+                    <div style="font-size: 1.3rem; font-weight: bold; color: #b71c1c;" id="totalVenueCost">$0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 資料備份與匯出卡片 -->
+        <div class="card" style="background: #fdf6f6; border-color: #e6c6c8;">
+            <h3 style="font-size: 1rem; color: var(--primary-dark); margin-bottom: 6px;">💾 資料備份與匯出</h3>
+            <p style="font-size: 0.8rem; color: #666; line-height: 1.4;">
+                資料目前儲存在此裝置瀏覽器內。建議定期匯出備份檔，換手機或重設瀏覽器時可以一鍵還原。
+            </p>
+            <div class="backup-actions">
+                <button class="btn btn-sm" onclick="exportJSON()">⬇️ 備份全部 (JSON)</button>
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('importFile').click()">⬆️ 還原備份</button>
+                <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+                <button class="btn btn-secondary btn-sm" onclick="exportStudentsCSV()">📊 匯出學生 (CSV)</button>
+                <button class="btn btn-secondary btn-sm" onclick="exportEventsCSV()">📅 匯出課堂 (CSV)</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="font-size: 1rem; margin-bottom: 10px;">收款與場地明細</h3>
+            <div id="financeList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 底部導航 -->
+<nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchView('calendar', this)">
+        <span class="nav-icon">📅</span>
+        <span>月曆課堂</span>
+    </button>
+    <button class="nav-item" onclick="switchView('students', this)">
+        <span class="nav-icon">🩰</span>
+        <span>學生套票</span>
+    </button>
+    <button class="nav-item" onclick="switchView('finance', this)">
+        <span class="nav-icon">💰</span>
+        <span>帳目備份</span>
+    </button>
+</nav>
+
+<!-- 彈窗：新增/編輯行程與課堂 (含場地組件) -->
+<div id="eventModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="eventModalTitle">新增行程 / 課堂</h3>
+            <button class="close-btn" onclick="closeModal('eventModal')">&times;</button>
+        </div>
+        <form id="eventForm" onsubmit="saveEvent(event)">
+            <input type="hidden" id="eventId">
+            <div class="row">
+                <div class="form-group">
+                    <label>日期</label>
+                    <input type="date" id="eventDate" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>時間</label>
+                    <input type="time" id="eventTime" class="form-control" required value="19:00">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>類型</label>
+                <select id="eventType" class="form-control" onchange="toggleClassFields()">
+                    <option value="class">舞蹈課堂</option>
+                    <option value="personal">私人行程</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>標題 / 課程名稱</label>
+                <input type="text" id="eventTitle" class="form-control" placeholder="例如：中國舞技巧班 / 親子空中瑜伽" required>
+            </div>
+
+            <!-- 場地資訊獨立組件 -->
+            <div id="venueWidget" class="venue-widget">
+                <h4>📍 課堂場地與預訂狀態</h4>
+                <div class="form-group">
+                    <label>課堂地址</label>
+                    <input type="text" id="venueAddress" class="form-control" placeholder="輸入工作室或學校地址">
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <label>是否已預訂場地？</label>
+                        <select id="venueBooked" class="form-control" onchange="toggleVenuePrice()">
+                            <option value="yes">✅ 已預訂</option>
+                            <option value="no">❌ 未預訂</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="venuePriceGroup">
+                        <label>場地價錢 (HK$)</label>
+                        <input type="number" id="venuePrice" class="form-control" placeholder="0" min="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. 報名名單（不扣套票） -->
+            <div id="enrollmentSection" class="form-group">
+                <label>1. 報名名單（只作報班統計，不扣套票）</label>
+                <div id="enrollmentCheckboxes" style="max-height: 130px; overflow-y: auto; border: 1px solid var(--border); padding: 8px; border-radius: 8px; background:#fcfafa;"></div>
+            </div>
+
+            <!-- 2. 出席點名（才扣套票） -->
+            <div id="attendanceSection" class="form-group">
+                <label>2. 出席點名（只有「出席／遲到」才扣套票1堂；「請假／缺席」不扣堂）</label>
+                <div id="studentCheckboxes" style="max-height: 180px; overflow-y: auto; border: 1px solid var(--border); padding: 8px; border-radius: 8px;"></div>
+            </div>
+
+            <div class="form-group">
+                <label>備註</label>
+                <input type="text" id="eventNote" class="form-control" placeholder="選填">
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 16px;">
+                <button type="button" class="btn btn-danger" id="deleteEventBtn" style="display:none;" onclick="deleteEvent()">刪除</button>
+                <button type="submit" class="btn" style="flex: 1;">儲存紀錄</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 彈窗：新增/編輯學生與套票 -->
+<div id="studentModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="studentModalTitle">新增學生 / 套票</h3>
+            <button class="close-btn" onclick="closeModal('studentModal')">&times;</button>
+        </div>
+        <form id="studentForm" onsubmit="saveStudent(event)">
+            <input type="hidden" id="studentId">
+            <div class="form-group">
+                <label>學生姓名</label>
+                <input type="text" id="studentName" class="form-control" placeholder="例如：陳小美" required>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>購買套票堂數</label>
+                    <select id="packageType" class="form-control" onchange="updateTotalClasses()">
+                        <option value="1">1 堂（單堂）</option>
+                        <option value="4" selected>4 堂套票</option>
+                        <option value="8">8 堂套票</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>剩餘堂數</label>
+                    <input type="number" id="remainingClasses" class="form-control" min="0" value="4" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>收款狀態</label>
+                    <select id="paymentStatus" class="form-control">
+                        <option value="paid">✅ 已收款</option>
+                        <option value="unpaid">⏳ 未收款</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>收款金額 (HK$)</label>
+                    <input type="number" id="paymentAmount" class="form-control" placeholder="例如：800" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>收款 / 購買日期</label>
+                    <input type="date" id="paymentDate" class="form-control" onchange="autoCalculateExpiry()" required>
+                </div>
+                <div class="form-group">
+                    <label>到期日（+3個月）</label>
+                    <input type="date" id="expiryDate" class="form-control" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>班別／備註</label>
+                <input type="text" id="studentNote" class="form-control" placeholder="例如：中國舞 / 親子空中瑜伽">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 16px;">
+                <button type="button" class="btn btn-danger" id="deleteStudentBtn" style="display:none;" onclick="deleteStudent()">刪除</button>
+                <button type="submit" class="btn" style="flex: 1;">儲存學生資料</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // 初始化資料結構
+    let currentDate = new Date();
+    let selectedDateStr = formatDate(new Date());
+    let events = JSON.parse(localStorage.getItem('cwy_events')) || [];
+    let students = JSON.parse(localStorage.getItem('cwy_students')) || [];
+
+    function saveData() {
+        localStorage.setItem('cwy_events', JSON.stringify(events));
+        localStorage.setItem('cwy_students', JSON.stringify(students));
+    }
+
+    function formatDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    // 切換分頁
+    function switchView(viewName, btn) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(`view-${viewName}`).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        btn.classList.add('active');
+        if (viewName === 'calendar') renderCalendar();
+        if (viewName === 'students') renderStudents();
+        if (viewName === 'finance') renderFinance();
+    }
+
+    // --- 月曆邏輯 ---
+    function changeMonth(delta) {
+        currentDate.setMonth(currentDate.getMonth() + delta);
+        renderCalendar();
+    }
+
+    function renderCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        document.getElementById('currentMonthYear').innerText = `${year}年 ${month + 1}月`;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+
+        // 空白填充
+        for (let i = 0; i < firstDay; i++) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'cal-day other-month';
+            grid.appendChild(emptyDiv);
+        }
+
+        const todayStr = formatDate(new Date());
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const dayDiv = document.createElement('div');
+            dayDiv.className = 'cal-day';
+            if (dateStr === todayStr) dayDiv.classList.add('today');
+            if (dateStr === selectedDateStr) dayDiv.classList.add('selected');
+
+            dayDiv.innerHTML = `<div class="day-num">${d}</div>`;
+
+            const dayEvents = events.filter(e => e.date === dateStr).sort((a, b) => a.time.localeCompare(b.time));
+            dayEvents.forEach(ev => {
+                const tag = document.createElement('div');
+                tag.className = 'event-tag ' + (ev.type === 'personal' ? 'tag-personal' : (ev.venueBooked === 'yes' ? 'tag-booked' : 'tag-unbooked'));
+                tag.innerText = `${ev.time} ${ev.title}`;
+                dayDiv.appendChild(tag);
+            });
+
+            dayDiv.onclick = () => {
+                selectedDateStr = dateStr;
+                renderCalendar();
+            };
+            grid.appendChild(dayDiv);
+        }
+        renderDayDetails(selectedDateStr);
+    }
+
+    function renderDayDetails(dateStr) {
+        document.getElementById('selectedDateTitle').innerText = `${dateStr} 行程與課堂`;
+        const list = document.getElementById('dayEventsList');
+        const dayEvents = events.filter(e => e.date === dateStr).sort((a, b) => a.time.localeCompare(b.time));
+
+        if (dayEvents.length === 0) {
+            list.innerHTML = `<p style="color:#888; font-size:0.9rem;">本日無行程。<button class="btn btn-sm" style="margin-left:8px;" onclick="openEventModal('${dateStr}')">+ 新增</button></p>`;
+            return;
+        }
+
+        list.innerHTML = dayEvents.map(ev => {
+            let venueInfo = '';
+            if (ev.type === 'class') {
+                const statusBadge = ev.venueBooked === 'yes'
+                    ? `<span class="badge bg-success">已訂場 $${ev.venuePrice || 0}</span>`
+                    : `<span class="badge bg-danger">未訂場</span>`;
+                venueInfo = `<div style="font-size:0.8rem; color:#555; margin-top:4px;">📍 ${ev.venueAddress || '未填寫地址'} ${statusBadge}</div>`;
+            }
+            const attRecords = getNormalizedAttendance(ev);
+            const presentCount = attRecords.filter(r => r.status === 'present' || r.status === 'late').length;
+            const attSummaryText = attRecords.length > 0
+                ? attRecords.map(r => {
+                    const st = students.find(s => s.id === r.studentId);
+                    const name = st ? st.name : r.studentId;
+                    const label = r.status === 'late' ? '遲到' : (r.status === 'leave' ? '請假' : (r.status === 'absent' ? '缺席' : '出席'));
+                    return `${name}(${label})`;
+                }).join('、')
+                : '未點名';
+            const enrolledNames = (ev.enrolledStudents || []).map(id => {
+                const st = students.find(s => s.id === id);
+                return st ? st.name : id;
+            });
+            const enrollInfo = ev.type === 'class'
+                ? `<div style="font-size:0.8rem; color:#666; margin-top:3px;">1. 報名（${enrolledNames.length}人）：${enrolledNames.length > 0 ? enrolledNames.join('、') : '未填'}</div>`
+                : '';
+            const attInfo = ev.type === 'class'
+                ? `<div style="font-size:0.8rem; color:var(--primary-dark); margin-top:2px;">2. 出席扣堂（${presentCount}人）：${attSummaryText}</div>`
+                : '';
+
+            return `
+                <div class="list-item">
+                    <div>
+                        <div style="font-weight:bold;">${ev.time} ${ev.title}</div>
+                        ${venueInfo}
+                        ${enrollInfo}
+                        ${attInfo}
+                        ${ev.note ? `<div style="font-size:0.8rem; color:#888;">備註：${ev.note}</div>` : ''}
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="editEvent('${ev.id}')">編輯</button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // --- 行程/課堂 Modal ---
+    function toggleClassFields() {
+        const isClass = document.getElementById('eventType').value === 'class';
+        document.getElementById('venueWidget').style.display = isClass ? 'block' : 'none';
+        document.getElementById('enrollmentSection').style.display = isClass ? 'block' : 'none';
+        document.getElementById('attendanceSection').style.display = isClass ? 'block' : 'none';
+    }
+
+    function toggleVenuePrice() {
+        const booked = document.getElementById('venueBooked').value === 'yes';
+        document.getElementById('venuePriceGroup').style.visibility = booked ? 'visible' : 'hidden';
+    }
+
+    function openEventModal(dateOverride = null) {
+        document.getElementById('eventForm').reset();
+        document.getElementById('eventId').value = '';
+        document.getElementById('eventDate').value = dateOverride || selectedDateStr;
+        document.getElementById('eventModalTitle').innerText = '新增行程 / 課堂';
+        document.getElementById('deleteEventBtn').style.display = 'none';
+        toggleClassFields();
+        toggleVenuePrice();
+        renderEnrollmentCheckboxes([]);
+        renderStudentCheckboxes([]);
+        document.getElementById('eventModal').classList.add('active');
+    }
+
+    function editEvent(id) {
+        const ev = events.find(e => e.id === id);
+        if (!ev) return;
+        document.getElementById('eventId').value = ev.id;
+        document.getElementById('eventDate').value = ev.date;
+        document.getElementById('eventTime').value = ev.time;
+        document.getElementById('eventType').value = ev.type;
+        document.getElementById('eventTitle').value = ev.title;
+        document.getElementById('venueAddress').value = ev.venueAddress || '';
+        document.getElementById('venueBooked').value = ev.venueBooked || 'no';
+        document.getElementById('venuePrice').value = ev.venuePrice || 0;
+        document.getElementById('eventNote').value = ev.note || '';
+        document.getElementById('eventModalTitle').innerText = '編輯行程 / 課堂';
+        document.getElementById('deleteEventBtn').style.display = 'block';
+        toggleClassFields();
+        toggleVenuePrice();
+        const enrolledIds = Array.isArray(ev.enrolledStudents) ? ev.enrolledStudents : [];
+        renderEnrollmentCheckboxes(enrolledIds);
+        renderStudentCheckboxes(getNormalizedAttendance(ev));
+        document.getElementById('eventModal').classList.add('active');
+    }
+
+    function getNormalizedAttendance(ev) {
+        if (!ev) return [];
+        if (Array.isArray(ev.attendanceRecords) && ev.attendanceRecords.length > 0) {
+            return ev.attendanceRecords;
+        }
+        if (Array.isArray(ev.attendees) && ev.attendees.length > 0) {
+            return ev.attendees.map(id => ({ studentId: id, status: 'present' }));
+        }
+        return [];
+    }
+
+    function isDeductStatus(status) {
+        return status === 'present' || status === 'late';
+    }
+
+    function renderEnrollmentCheckboxes(selectedIds = []) {
+        const box = document.getElementById('enrollmentCheckboxes');
+        if (students.length === 0) {
+            box.innerHTML = '<div style="font-size:0.85rem; color:#888;">請先到「學生套票」分頁新增學生。</div>';
+            return;
+        }
+        box.innerHTML = students.map(s => `
+            <label class="checkbox-label" style="margin-bottom:5px; font-size:0.85rem;">
+                <input type="checkbox" name="enrolledStudent" value="${s.id}" ${selectedIds.includes(s.id) ? 'checked' : ''}>
+                <span>${s.name} <span style="color:#888;">(剩${s.remainingClasses}堂)</span></span>
+            </label>
+        `).join('');
+    }
+
+    function renderStudentCheckboxes(records = []) {
+        const box = document.getElementById('studentCheckboxes');
+        if (students.length === 0) {
+            box.innerHTML = '<div style="font-size:0.85rem; color:#888;">請先到「學生套票」分頁新增學生。</div>';
+            return;
+        }
+        const statusMap = {};
+        records.forEach(r => { statusMap[r.studentId] = r.status; });
+
+        box.innerHTML = students.map(s => {
+            const currentStatus = statusMap[s.id] || 'none';
+            const enrollLabel = s.enrollmentStatus === 'trial' ? '試堂' : (s.enrollmentStatus === 'pending' ? '待確認' : (s.enrollmentStatus === 'paused' ? '暫停' : '已報名'));
+            return `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid #f2ecec;">
+                    <div style="font-size:0.85rem; line-height:1.3;">
+                        <strong>${s.name}</strong> <span style="color:#888;">(${enrollLabel}・剩${s.remainingClasses}堂)</span>
+                    </div>
+                    <select class="form-control" data-student-id="${s.id}" style="width:auto; padding:4px 8px; font-size:0.8rem;">
+                        <option value="none" ${currentStatus === 'none' ? 'selected' : ''}>未點名</option>
+                        <option value="present" ${currentStatus === 'present' ? 'selected' : ''}>✅ 出席 (-1堂)</option>
+                        <option value="late" ${currentStatus === 'late' ? 'selected' : ''}>⏰ 遲到 (-1堂)</option>
+                        <option value="leave" ${currentStatus === 'leave' ? 'selected' : ''}>📩 請假</option>
+                        <option value="absent" ${currentStatus === 'absent' ? 'selected' : ''}>❌ 缺席</option>
+                    </select>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function saveEvent(e) {
+        e.preventDefault();
+        const id = document.getElementById('eventId').value;
+        const oldEvent = id ? events.find(ev => ev.id === id) : null;
+        const oldRecords = getNormalizedAttendance(oldEvent);
+        const oldMap = {};
+        oldRecords.forEach(r => { oldMap[r.studentId] = r.status; });
+
+        const selects = Array.from(document.querySelectorAll('#studentCheckboxes select[data-student-id]'));
+        const newRecords = [];
+        const newAttendees = [];
+
+        selects.forEach(sel => {
+            const sId = sel.getAttribute('data-student-id');
+            const newStatus = sel.value;
+            const oldStatus = oldMap[sId] || 'none';
+
+            if (newStatus !== 'none') {
+                newRecords.push({ studentId: sId, status: newStatus });
+                if (isDeductStatus(newStatus)) newAttendees.push(sId);
+            }
+
+            const wasDeducted = isDeductStatus(oldStatus);
+            const willDeduct = isDeductStatus(newStatus);
+            const st = students.find(s => s.id === sId);
+            if (st) {
+                if (!wasDeducted && willDeduct && st.remainingClasses > 0) {
+                    st.remainingClasses -= 1;
+                } else if (wasDeducted && !willDeduct) {
+                    st.remainingClasses += 1;
+                }
+            }
+        });
+
+        const enrolledStudents = Array.from(document.querySelectorAll('input[name="enrolledStudent"]:checked')).map(cb => cb.value);
+
+        const evObj = {
+            id: id || Date.now().toString(),
+            date: document.getElementById('eventDate').value,
+            time: document.getElementById('eventTime').value,
+            type: document.getElementById('eventType').value,
+            title: document.getElementById('eventTitle').value,
+            venueAddress: document.getElementById('venueAddress').value,
+            venueBooked: document.getElementById('venueBooked').value,
+            venuePrice: Number(document.getElementById('venuePrice').value) || 0,
+            enrolledStudents: enrolledStudents,
+            attendees: newAttendees,
+            attendanceRecords: newRecords,
+            note: document.getElementById('eventNote').value
+        };
+
+        if (id) {
+            const idx = events.findIndex(ev => ev.id === id);
+            events[idx] = evObj;
+        } else {
+            events.push(evObj);
+        }
+
+        saveData();
+        closeModal('eventModal');
+        renderCalendar();
+    }
+
+    function deleteEvent() {
+        const id = document.getElementById('eventId').value;
+        if (!id) return;
+        events = events.filter(ev => ev.id !== id);
+        saveData();
+        closeModal('eventModal');
+        renderCalendar();
+    }
+
+    // --- 學生與套票管理 ---
+    function openStudentModal() {
+        document.getElementById('studentForm').reset();
+        document.getElementById('studentId').value = '';
+        document.getElementById('paymentDate').value = formatDate(new Date());
+        autoCalculateExpiry();
+        document.getElementById('studentModalTitle').innerText = '新增學生 / 套票';
+        document.getElementById('deleteStudentBtn').style.display = 'none';
+        document.getElementById('studentModal').classList.add('active');
+    }
+
+    function updateTotalClasses() {
+        document.getElementById('remainingClasses').value = document.getElementById('packageType').value;
+    }
+
+    function autoCalculateExpiry() {
+        const payDateVal = document.getElementById('paymentDate').value;
+        if (!payDateVal) return;
+        const d = new Date(payDateVal);
+        d.setMonth(d.getMonth() + 3); // 有效期三個月
+        document.getElementById('expiryDate').value = formatDate(d);
+    }
+
+    function editStudent(id) {
+        const st = students.find(s => s.id === id);
+        if (!st) return;
+        document.getElementById('studentId').value = st.id;
+        document.getElementById('studentName').value = st.name;
+        document.getElementById('packageType').value = st.packageType;
+        document.getElementById('remainingClasses').value = st.remainingClasses;
+        document.getElementById('paymentStatus').value = st.paymentStatus;
+        document.getElementById('paymentAmount').value = st.paymentAmount;
+        document.getElementById('paymentDate').value = st.paymentDate;
+        document.getElementById('expiryDate').value = st.expiryDate;
+        document.getElementById('studentNote').value = st.note || '';
+        document.getElementById('studentModalTitle').innerText = '編輯學生資料';
+        document.getElementById('deleteStudentBtn').style.display = 'block';
+        document.getElementById('studentModal').classList.add('active');
+    }
+
+    function saveStudent(e) {
+        e.preventDefault();
+        const id = document.getElementById('studentId').value;
+        const stObj = {
+            id: id || Date.now().toString(),
+            name: document.getElementById('studentName').value,
+            packageType: document.getElementById('packageType').value,
+            remainingClasses: Number(document.getElementById('remainingClasses').value),
+            paymentStatus: document.getElementById('paymentStatus').value,
+            paymentAmount: Number(document.getElementById('paymentAmount').value),
+            paymentDate: document.getElementById('paymentDate').value,
+            expiryDate: document.getElementById('expiryDate').value,
+            note: document.getElementById('studentNote').value.trim()
+        };
+
+        if (id) {
+            const idx = students.findIndex(s => s.id === id);
+            students[idx] = stObj;
+        } else {
+            students.push(stObj);
+        }
+        saveData();
+        closeModal('studentModal');
+        renderStudents();
+    }
+
+    function deleteStudent() {
+        const id = document.getElementById('studentId').value;
+        students = students.filter(s => s.id !== id);
+        saveData();
+        closeModal('studentModal');
+        renderStudents();
+    }
+
+    function renderStudents() {
+        const list = document.getElementById('studentsList');
+        if (students.length === 0) {
+            list.innerHTML = '<p style="color:#888; font-size:0.9rem;">暫無學生紀錄，請點擊右上角新增。</p>';
+            return;
+        }
+        list.innerHTML = students.map(s => {
+            const payBadge = s.paymentStatus === 'paid'
+                ? `<span class="badge bg-success">已收款 $${s.paymentAmount}</span>`
+                : `<span class="badge bg-warning">未收款 $${s.paymentAmount}</span>`;
+            const isExpired = new Date(s.expiryDate) < new Date();
+            const expBadge = isExpired ? `<span class="badge bg-danger">已過期</span>` : '';
+            const noteText = s.note ? `｜${s.note}` : '';
+
+            return `
+                <div class="list-item">
+                    <div>
+                        <div style="font-weight:bold; font-size:1rem;">${s.name} ${payBadge} ${expBadge}</div>
+                        <div style="font-size:0.85rem; color:#555; margin-top:4px;">
+                            套票：${s.packageType}堂｜剩餘：<strong style="color:var(--primary-dark);">${s.remainingClasses}</strong> 堂
+                        </div>
+                        <div style="font-size:0.75rem; color:#888;">
+                            收款日：${s.paymentDate}｜到期日：${s.expiryDate}${noteText}
+                        </div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="editStudent('${s.id}')">編輯</button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // --- 財務總覽 ---
+    function renderFinance() {
+        const income = students.filter(s => s.paymentStatus === 'paid').reduce((sum, s) => sum + s.paymentAmount, 0);
+        const venueCost = events.filter(e => e.type === 'class' && e.venueBooked === 'yes').reduce((sum, e) => sum + (e.venuePrice || 0), 0);
+
+        document.getElementById('totalIncome').innerText = `$${income}`;
+        document.getElementById('totalVenueCost').innerText = `$${venueCost}`;
+
+        const list = document.getElementById('financeList');
+        let html = '';
+        students.forEach(s => {
+            html += `
+                <div class="list-item">
+                    <div>
+                        <div style="font-weight:bold;">學費：${s.name} (${s.packageType}堂)</div>
+                        <div style="font-size:0.8rem; color:#888;">日期：${s.paymentDate}</div>
+                    </div>
+                    <div style="color:${s.paymentStatus === 'paid' ? 'var(--success)' : 'var(--warning)'}; font-weight:bold;">
+                        +${s.paymentAmount} (${s.paymentStatus === 'paid' ? '已收' : '未收'})
+                    </div>
+                </div>
+            `;
+        });
+        events.filter(e => e.type === 'class' && e.venueBooked === 'yes' && e.venuePrice > 0).forEach(ev => {
+            html += `
+                <div class="list-item">
+                    <div>
+                        <div style="font-weight:bold;">場地費：${ev.title}</div>
+                        <div style="font-size:0.8rem; color:#888;">${ev.date}｜${ev.venueAddress || '無地址'}</div>
+                    </div>
+                    <div style="color:var(--danger); font-weight:bold;">-${ev.venuePrice}</div>
+                </div>
+            `;
+        });
+        list.innerHTML = html || '<p style="color:#888; font-size:0.9rem;">暫無帳目紀錄。</p>';
+    }
+
+    // --- 備份與匯出功能 ---
+    function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function exportJSON() {
+        const data = {
+            app: 'CWY Dance',
+            exportedAt: new Date().toISOString(),
+            students: students,
+            events: events
+        };
+        const filename = `cwy-dance-backup-${formatDate(new Date())}.json`;
+        downloadFile(JSON.stringify(data, null, 2), filename, 'application/json;charset=utf-8');
+    }
+
+    function importJSON(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const data = JSON.parse(evt.target.result);
+                if (!Array.isArray(data.students) || !Array.isArray(data.events)) {
+                    alert('檔案格式不正確，請確認係由 CWY Dance 匯出的備份檔。');
+                    return;
+                }
+                if (confirm(`確定還原備份？目前資料會被覆蓋（共 ${data.students.length} 位學生、${data.events.length} 條行程）。`)) {
+                    students = data.students;
+                    events = data.events;
+                    saveData();
+                    renderCalendar();
+                    renderStudents();
+                    renderFinance();
+                    alert('還原成功！');
+                }
+            } catch (err) {
+                alert('讀取備份檔失敗：' + err.message);
+            }
+            e.target.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+    }
+
+    function escapeCSV(val) {
+        const str = String(val ?? '');
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+            return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+    }
+
+    function exportStudentsCSV() {
+        const header = ['學生姓名', '套票堂數', '剩餘堂數', '收款狀態', '收款金額(HK$)', '收款日期', '到期日', '班別/備註'];
+        const rows = students.map(s => [
+            s.name,
+            s.packageType,
+            s.remainingClasses,
+            s.paymentStatus === 'paid' ? '已收款' : '未收款',
+            s.paymentAmount,
+            s.paymentDate,
+            s.expiryDate,
+            s.note || ''
+        ]);
+        const csv = '\uFEFF' + [header, ...rows].map(r => r.map(escapeCSV).join(',')).join('\r\n');
+        downloadFile(csv, `cwy-dance-students-${formatDate(new Date())}.csv`, 'text/csv;charset=utf-8');
+    }
+
+    function exportEventsCSV() {
+        const header = ['日期', '時間', '類型', '標題', '地址', '是否已訂場', '場地價錢(HK$)', '1.報名名單', '2.出席扣堂紀錄', '備註'];
+        const statusLabelMap = { present: '出席', late: '遲到', leave: '請假', absent: '缺席' };
+        const rows = events.map(ev => {
+            const enrolledNames = (ev.enrolledStudents || []).map(id => {
+                const st = students.find(s => s.id === id);
+                return st ? st.name : id;
+            }).join(' / ');
+            const attNames = getNormalizedAttendance(ev).map(r => {
+                const st = students.find(s => s.id === r.studentId);
+                const name = st ? st.name : r.studentId;
+                return `${name}(${statusLabelMap[r.status] || r.status})`;
+            }).join(' / ');
+            return [
+                ev.date,
+                ev.time,
+                ev.type === 'class' ? '舞蹈課堂' : '私人行程',
+                ev.title,
+                ev.venueAddress || '',
+                ev.type === 'class' ? (ev.venueBooked === 'yes' ? '已預訂' : '未預訂') : '',
+                ev.type === 'class' ? (ev.venuePrice || 0) : '',
+                enrolledNames,
+                attNames,
+                ev.note || ''
+            ];
+        });
+        const csv = '\uFEFF' + [header, ...rows].map(r => r.map(escapeCSV).join(',')).join('\r\n');
+        downloadFile(csv, `cwy-dance-events-${formatDate(new Date())}.csv`, 'text/csv;charset=utf-8');
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('active');
+    }
+
+    // 啟動初始化
+    renderCalendar();
+</script>
+
+</body>
+</html>
